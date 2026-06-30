@@ -1,40 +1,42 @@
-import google.generativeai as genai
+from langchain_groq import ChatGroq
 from typing import Optional, List, Dict
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class LLMHandler:
     """
-    Handles interactions with Google's Gemini LLM for generating responses
+    Handles interactions with Groq LLM using LangChain for generating responses
     """
     
     def __init__(
         self, 
         api_key: str, 
-        model_name: str = "gemini-2.5-flash",
+        model_name: str = "llama-3.1-8b-instant",
         temperature: float = 0.7
     ):
         """
         Initialize the LLM handler
         
         Args:
-            api_key: Google API key
-            model_name: Name of the Gemini model
-            temperature: Temperature for generation (0-1, higher = more creative)
+            api_key: Groq API key
+            model_name: Name of the Groq model
+            temperature: Temperature for generation (0-1)
         """
         self.api_key = api_key
         self.model_name = model_name
         self.temperature = temperature
         
-        # Configure Google API
-        genai.configure(api_key=api_key)
+        # Initialize LangChain ChatGroq model
+        self.model = ChatGroq(
+            model=model_name,
+            groq_api_key=api_key,
+            temperature=temperature
+        )
         
-        # Initialize model
-        self.model = genai.GenerativeModel(model_name)
-        
-        print(f"✅ LLM handler initialized")
-        print(f"🤖 Model: {model_name}")
-        print(f"🌡️  Temperature: {temperature}")
+        logger.info(f"LLM handler initialized with LangChain ChatGroq. Model: {model_name}, Temperature: {temperature}")
     
     def generate_response(
         self, 
@@ -47,44 +49,38 @@ class LLMHandler:
         
         Args:
             prompt: The prompt to send to the model
-            max_tokens: Maximum tokens in response
+            max_tokens: Maximum tokens in response (ignored if model parameters override it)
             retry_count: Number of retries on failure
             
         Returns:
             Generated text or None if failed
         """
         if not prompt or not prompt.strip():
-            print("⚠️  Empty prompt provided")
+            logger.warning("Empty prompt provided")
             return None
         
         for attempt in range(retry_count):
             try:
                 # Generate response
-                response = self.model.generate_content(
-                    prompt,
-                    generation_config=genai.types.GenerationConfig(
-                        temperature=self.temperature,
-                        max_output_tokens=max_tokens,
-                    )
-                )
+                response = self.model.invoke(prompt)
                 
                 # Extract text from response
-                if response.text:
-                    return response.text.strip()
+                if response and response.content:
+                    return str(response.content).strip()
                 else:
-                    print("⚠️  Empty response from model")
+                    logger.warning("Empty response from model")
                     return None
                 
             except Exception as e:
-                print(f"❌ Attempt {attempt + 1}/{retry_count} failed: {str(e)}")
+                logger.error(f"Attempt {attempt + 1}/{retry_count} failed: {str(e)}")
                 
                 if attempt < retry_count - 1:
                     # Wait before retrying
                     wait_time = 2 ** attempt
-                    print(f"⏳ Waiting {wait_time}s before retry...")
+                    logger.info(f"Waiting {wait_time}s before retry...")
                     time.sleep(wait_time)
                 else:
-                    print("❌ All retry attempts failed")
+                    logger.error("All retry attempts failed")
                     return None
         
         return None
@@ -99,7 +95,7 @@ class LLMHandler:
         Generate a response using RAG (Retrieval-Augmented Generation)
         """
         if not context_chunks:
-            print("⚠️  No context chunks provided")
+            logger.warning("No context chunks provided")
             return "I don't have enough information to answer that question."
         
         # Extract name from context if available
@@ -218,21 +214,13 @@ Now answer the user's question in a friendly, natural, and helpful way:"""
         prompt = self._build_rag_prompt(query, context_chunks)
         
         try:
-            response = self.model.generate_content(
-                prompt,
-                generation_config=genai.types.GenerationConfig(
-                    temperature=self.temperature,
-                    max_output_tokens=max_tokens,
-                ),
-                stream=True
-            )
-            
-            for chunk in response:
-                if chunk.text:
-                    yield chunk.text
+            # Use LangChain stream to fetch chunks as they arrive
+            for chunk in self.model.stream(prompt):
+                if chunk and chunk.content:
+                    yield str(chunk.content)
                     
         except Exception as e:
-            print(f"❌ Streaming generation failed: {str(e)}")
+            logger.error(f"Streaming generation failed: {str(e)}")
             yield f"Sorry, I encountered an error generating a response."
 
 
@@ -248,7 +236,7 @@ def generate_answer(
     Args:
         query: User question
         context_chunks: Retrieved context
-        api_key: Google API key
+        api_key: Groq API key
         
     Returns:
         Generated answer or None
@@ -257,74 +245,4 @@ def generate_answer(
     return handler.generate_rag_response(query, context_chunks)
 
 
-# Test function
-def test_llm_handler():
-    """Test the LLM handler"""
-    print("\n" + "="*60)
-    print("🧪 TESTING LLM HANDLER")
-    print("="*60)
-    
-    # Load API key
-    import os
-    from dotenv import load_dotenv
-    load_dotenv()
-    
-    api_key = os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        print("❌ GOOGLE_API_KEY not found in .env file")
-        return
-    
-    # Initialize handler
-    handler = LLMHandler(api_key=api_key)
-    
-    # Test 1: Simple generation
-    print("\n📝 Test 1: Simple text generation...")
-    prompt = "Say hello in a friendly way."
-    response = handler.generate_response(prompt, max_tokens=100)
-    
-    if response:
-        print(f"✅ Response: {response}")
-    else:
-        print("❌ Failed to generate response")
-        return
-    
-    # Test 2: RAG response
-    print("\n📝 Test 2: RAG-based response...")
-    
-    query = "What are my hobbies?"
-    context_chunks = [
-        "I love playing guitar. I've been playing for 10 years.",
-        "Photography is another passion of mine. I enjoy landscape photography.",
-        "I also enjoy hiking on weekends in the mountains."
-    ]
-    
-    rag_response = handler.generate_rag_response(query, context_chunks)
-    
-    if rag_response:
-        print(f"✅ Question: {query}")
-        print(f"✅ Answer: {rag_response}")
-    else:
-        print("❌ Failed to generate RAG response")
-    
-    # Test 3: RAG with no relevant context
-    print("\n📝 Test 3: RAG with irrelevant context...")
-    
-    query = "What programming languages do you know?"
-    context_chunks = [
-        "I love playing guitar.",
-        "Photography is my hobby."
-    ]
-    
-    rag_response = handler.generate_rag_response(query, context_chunks)
-    
-    if rag_response:
-        print(f"✅ Question: {query}")
-        print(f"✅ Answer: {rag_response}")
-    
-    print("\n" + "="*60)
-    print("✅ All LLM tests completed!")
-    print("="*60 + "\n")
-
-
-if __name__ == "__main__":
-    test_llm_handler()
+

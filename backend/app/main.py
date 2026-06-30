@@ -1,3 +1,12 @@
+import logging
+
+# Configure logging format and level
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s] %(levelname)s [%(name)s:%(lineno)s] - %(message)s"
+)
+logger = logging.getLogger(__name__)
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
@@ -6,9 +15,9 @@ from dotenv import load_dotenv
 
 # Import configuration
 from app.config import (
-    GOOGLE_API_KEY, CHROMA_DB_PATH, COLLECTION_NAME,
+    GOOGLE_API_KEY, GROQ_API_KEY, CHROMA_DB_PATH, COLLECTION_NAME,
     UPLOAD_DIR, CHUNK_SIZE, CHUNK_OVERLAP, TOP_K_RESULTS,
-    EMBEDDING_MODEL, LLM_MODEL
+    EMBEDDING_MODEL, LLM_MODEL, ensure_directories, log_config
 )
 
 # Import core components
@@ -36,17 +45,19 @@ async def lifespan(app: FastAPI):
     Startup and shutdown events
     """
     # Startup
-    print("\n" + "="*60)
-    print("🚀 STARTING FASTAPI SERVER")
-    print("="*60)
+    logger.info("Starting FastAPI Server")
     
     # Load environment variables
     load_dotenv(override=True)
     
+    # Run configuration directory verification & logging config
+    ensure_directories()
+    log_config()
+    
     # Initialize components
     global vector_store, retriever, document_processor, text_splitter, embedding_generator
     
-    print("\n🔧 Initializing components...")
+    logger.info("Initializing components...")
     
     # Initialize vector store
     vector_store = VectorStore(
@@ -62,7 +73,7 @@ async def lifespan(app: FastAPI):
     
     # Initialize LLM handler
     llm_handler = LLMHandler(
-        api_key=GOOGLE_API_KEY,
+        api_key=GROQ_API_KEY,
         model_name=LLM_MODEL
     )
     
@@ -94,15 +105,12 @@ async def lifespan(app: FastAPI):
         UPLOAD_DIR
     )
     
-    print("\n✅ All components initialized successfully!")
-    print("="*60 + "\n")
+    logger.info("All components initialized successfully!")
     
     yield
     
     # Shutdown
-    print("\n" + "="*60)
-    print("👋 SHUTTING DOWN SERVER")
-    print("="*60 + "\n")
+    logger.info("Shutting down server")
 
 
 # Create FastAPI app

@@ -1,8 +1,11 @@
 import os
 import re
+import logging
 from pathlib import Path
 from typing import Optional
 import PyPDF2
+
+logger = logging.getLogger(__name__)
 
 
 """
@@ -33,7 +36,7 @@ class DocumentProcessor:
         
         # Check if file exists
         if not file_path.exists():
-            print(f" File not found: {file_path}")
+            logger.error(f"File not found: {file_path}")
             return None
         
         # Get file extension
@@ -41,10 +44,10 @@ class DocumentProcessor:
         
         # Check if supported
         if extension not in self.supported_formats:
-            print(f" Unsupported file format: {extension}")
+            logger.error(f"Unsupported file format: {extension}")
             return None
         
-        print(f"📄 Processing {extension} file: {file_path.name}")
+        logger.info(f"Processing {extension} file: {file_path.name}")
         
         # Process based on file type
         if extension == '.pdf':
@@ -57,10 +60,10 @@ class DocumentProcessor:
         # Clean the extracted text
         if text:
             text = self._clean_text(text)
-            print(f" Extracted {len(text)} characters from {file_path.name}")
+            logger.info(f"Extracted {len(text)} characters from {file_path.name}")
             return text
         else:
-            print(f"No text extracted from {file_path.name}")
+            logger.warning(f"No text extracted from {file_path.name}")
             return None
     
     def _extract_from_pdf(self, file_path: Path) -> Optional[str]:
@@ -79,7 +82,7 @@ class DocumentProcessor:
                 pdf_reader = PyPDF2.PdfReader(file)
                 num_pages = len(pdf_reader.pages)
                 
-                print(f"📖 PDF has {num_pages} pages")
+                logger.info(f"PDF has {num_pages} pages")
                 
                 # Extract text from each page
                 for page_num in range(num_pages):
@@ -90,13 +93,13 @@ class DocumentProcessor:
                         text += page_text + "\n\n"
                 
                 if not text.strip():
-                    print("  PDF appears to be empty or scanned (no extractable text)")
+                    logger.warning("PDF appears to be empty or scanned (no extractable text)")
                     return None
                 
                 return text
                 
         except Exception as e:
-            print(f" Error reading PDF: {str(e)}")
+            logger.error(f"Error reading PDF: {str(e)}")
             return None
     
     def _extract_from_txt(self, file_path: Path) -> Optional[str]:
@@ -118,17 +121,17 @@ class DocumentProcessor:
                     with open(file_path, 'r', encoding=encoding) as file:
                         text = file.read()
                     
-                    print(f"✅ Successfully read with {encoding} encoding")
+                    logger.info(f"Successfully read with {encoding} encoding")
                     return text
                     
                 except UnicodeDecodeError:
                     continue
             
-            print(" Could not read file with any standard encoding")
+            logger.error("Could not read file with any standard encoding")
             return None
             
         except Exception as e:
-            print(f" Error reading TXT file: {str(e)}")
+            logger.error(f"Error reading TXT file: {str(e)}")
             return None
     
     def _clean_text(self, text: str) -> str:
@@ -202,33 +205,4 @@ def extract_text_from_file(file_path: str) -> Optional[str]:
     processor = DocumentProcessor()
     return processor.process_file(file_path)
 
-
-# Test function
-def test_document_processor():
-    """Test the document processor with sample files"""
-    processor = DocumentProcessor()
-    
-    print("\n" + "="*60)
-    print("🧪 TESTING DOCUMENT PROCESSOR")
-    print("="*60)
-    
-    # Test with a sample text
-    test_text = """
-    This    is   a    test   document.
-    
-    
-    
-    It has      multiple     spaces.
-    
-    And excessive newlines!
-    """
-    
-    cleaned = processor._clean_text(test_text)
-    print(f"\n📝 Original text length: {len(test_text)}")
-    print(f"✨ Cleaned text length: {len(cleaned)}")
-    print(f"\n🔍 Cleaned text:\n{cleaned}")
-    print("\n" + "="*60)
-
-
-if __name__ == "__main__":
-    test_document_processor()
+

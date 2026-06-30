@@ -1,8 +1,11 @@
+import logging
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from app.models.response import UploadResponse
 import os
 from pathlib import Path
 import shutil
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -80,14 +83,14 @@ async def upload_document(file: UploadFile = File(...)):
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         
-        print(f"📁 Saved file: {file_path}")
+        logger.info(f"Saved file: {file_path}")
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
     
     try:
         # Step 1: Extract text
-        print(f"📄 Extracting text from {file.filename}...")
+        logger.info(f"Extracting text from {file.filename}...")
         text = document_processor.process_file(str(file_path))
         
         if not text:
@@ -99,7 +102,7 @@ async def upload_document(file: UploadFile = File(...)):
             )
         
         # Step 2: Split into chunks
-        print(f"✂️  Splitting text into chunks...")
+        logger.info(f"Splitting text into chunks...")
         chunks = text_splitter.split_text(
             text=text,
             source_file=file.filename
@@ -114,7 +117,7 @@ async def upload_document(file: UploadFile = File(...)):
             )
         
         # Step 3: Generate embeddings
-        print(f"🧮 Generating embeddings for {len(chunks)} chunks...")
+        logger.info(f"Generating embeddings for {len(chunks)} chunks...")
         texts = [chunk['text'] for chunk in chunks]
         embeddings = embedding_generator.generate_embeddings_batch(texts, show_progress=True)
         
@@ -136,7 +139,7 @@ async def upload_document(file: UploadFile = File(...)):
             )
         
         # Step 4: Store in ChromaDB
-        print(f"💾 Storing {len(valid_chunks)} chunks in database...")
+        logger.info(f"Storing {len(valid_chunks)} chunks in database...")
         success = vector_store.add_documents(valid_chunks, valid_embeddings)
         
         if not success:

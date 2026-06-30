@@ -1,22 +1,29 @@
 import os
+import logging
 from pathlib import Path
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
 load_dotenv()
 
+logger = logging.getLogger(__name__)
+
 # Base directory - project root
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # ==============================================
-# GOOGLE GEMINI CONFIGURATION
+# API KEYS & MODELS CONFIGURATION
 # ==============================================
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 if not GOOGLE_API_KEY:
-    raise ValueError("❌ GOOGLE_API_KEY not found in .env file!")
+    raise ValueError("GOOGLE_API_KEY not found in .env file!")
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY not found in .env file!")
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "models/gemini-embedding-001")
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-1.5-flash")
+LLM_MODEL = os.getenv("LLM_MODEL", "llama-3.1-8b-instant")
 
 # ==============================================
 # DATABASE CONFIGURATION
@@ -68,28 +75,22 @@ def ensure_directories():
     directories = [UPLOAD_DIR, LOG_DIR, CHROMA_DB_PATH]
     for directory in directories:
         Path(directory).mkdir(parents=True, exist_ok=True)
-    print("✅ All required directories created/verified")
+    logger.info("All required directories created/verified")
 
 
 # ==============================================
-# PRINT CONFIGURATION (FOR DEBUGGING)
+# LOG CONFIGURATION (FOR DEBUGGING)
 # ==============================================
-def print_config():
-    """Print current configuration"""
-    print("\n" + "="*50)
-    print("📋 CONFIGURATION LOADED")
-    print("="*50)
-    print(f"🔑 API Key: {'✅ Set' if GOOGLE_API_KEY else '❌ Missing'}")
-    print(f"🤖 LLM Model: {LLM_MODEL}")
-    print(f"📊 Embedding Model: {EMBEDDING_MODEL}")
-    print(f"💾 ChromaDB Path: {CHROMA_DB_PATH}")
-    print(f"📁 Upload Directory: {UPLOAD_DIR}")
-    print(f"📝 Log Directory: {LOG_DIR}")
-    print(f"✂️  Chunk Size: {CHUNK_SIZE}")
-    print(f"🔄 Chunk Overlap: {CHUNK_OVERLAP}")
-    print(f"🔍 Top K Results: {TOP_K_RESULTS}")
-    print("="*50 + "\n")
-
-# Initialize directories on import
-ensure_directories()
-print_config()
+def log_config():
+    """Log current configuration"""
+    logger.info("Configuration loaded:")
+    logger.info(f"Google API Key: {'Set' if GOOGLE_API_KEY else 'Missing'}")
+    logger.info(f"Groq API Key: {'Set' if GROQ_API_KEY else 'Missing'}")
+    logger.info(f"LLM Model: {LLM_MODEL}")
+    logger.info(f"Embedding Model: {EMBEDDING_MODEL}")
+    logger.info(f"ChromaDB Path: {CHROMA_DB_PATH}")
+    logger.info(f"Upload Directory: {UPLOAD_DIR}")
+    logger.info(f"Log Directory: {LOG_DIR}")
+    logger.info(f"Chunk Size: {CHUNK_SIZE}")
+    logger.info(f"Chunk Overlap: {CHUNK_OVERLAP}")
+    logger.info(f"Top K Results: {TOP_K_RESULTS}")

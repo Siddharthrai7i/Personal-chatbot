@@ -8,3 +8,4 @@ python-multipart
 pydantic>=2.7.0
 requests
 numpy<2.0
+langchain-groq

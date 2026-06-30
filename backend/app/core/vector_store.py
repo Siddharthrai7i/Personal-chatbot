@@ -3,9 +3,9 @@ from chromadb.config import Settings
 from typing import List, Dict, Optional
 import uuid
 from datetime import datetime
-import sys
-from pathlib import Path
-sys.path.append(str(Path(__file__).parent.parent))
+import logging
+
+logger = logging.getLogger(__name__)
 
 class VectorStore:
     """
@@ -38,9 +38,7 @@ class VectorStore:
             metadata={"description": "Personal knowledge base for RAG chatbot"}
         )
         
-        print(f"✅ ChromaDB initialized at: {db_path}")
-        print(f"📚 Collection: {collection_name}")
-        print(f"📊 Current documents: {self.collection.count()}")
+        logger.info(f"ChromaDB initialized at: {db_path}, Collection: {collection_name}, Current documents: {self.collection.count()}")
     
     def add_documents(
         self, 
@@ -58,11 +56,11 @@ class VectorStore:
             True if successful, False otherwise
         """
         if not chunks or not embeddings:
-            print("⚠️  No chunks or embeddings provided")
+            logger.warning("No chunks or embeddings provided")
             return False
         
         if len(chunks) != len(embeddings):
-            print(f"❌ Mismatch: {len(chunks)} chunks but {len(embeddings)} embeddings")
+            logger.error(f"Mismatch: {len(chunks)} chunks but {len(embeddings)} embeddings")
             return False
         
         try:
@@ -96,11 +94,11 @@ class VectorStore:
                 metadatas=metadatas
             )
             
-            print(f"✅ Added {len(chunks)} chunks to ChromaDB")
+            logger.info(f"Added {len(chunks)} chunks to ChromaDB")
             return True
             
         except Exception as e:
-            print(f"❌ Error adding documents: {str(e)}")
+            logger.error(f"Error adding documents: {str(e)}")
             return False
     
     def search(
@@ -133,11 +131,11 @@ class VectorStore:
                 'count': len(results['documents'][0]) if results['documents'] else 0
             }
             
-            print(f"🔍 Found {formatted_results['count']} relevant chunks")
+            logger.info(f"Found {formatted_results['count']} relevant chunks")
             return formatted_results
             
         except Exception as e:
-            print(f"❌ Error searching: {str(e)}")
+            logger.error(f"Error searching: {str(e)}")
             return {'documents': [], 'metadatas': [], 'distances': [], 'count': 0}
     
     def delete_by_source(self, source_file: str) -> bool:
@@ -158,17 +156,17 @@ class VectorStore:
             )
             
             if not results['ids']:
-                print(f"⚠️  No documents found from {source_file}")
+                logger.warning(f"No documents found from {source_file}")
                 return False
             
             # Delete them
             self.collection.delete(ids=results['ids'])
             
-            print(f"🗑️  Deleted {len(results['ids'])} chunks from {source_file}")
+            logger.info(f"Deleted {len(results['ids'])} chunks from {source_file}")
             return True
             
         except Exception as e:
-            print(f"❌ Error deleting documents: {str(e)}")
+            logger.error(f"Error deleting documents: {str(e)}")
             return False
     
     def list_sources(self) -> List[str]:
@@ -194,7 +192,7 @@ class VectorStore:
             return sorted(list(sources))
             
         except Exception as e:
-            print(f"❌ Error listing sources: {str(e)}")
+            logger.error(f"Error listing sources: {str(e)}")
             return []
     
     def get_stats(self) -> Dict:
@@ -216,7 +214,7 @@ class VectorStore:
             }
             
         except Exception as e:
-            print(f"❌ Error getting stats: {str(e)}")
+            logger.error(f"Error getting stats: {str(e)}")
             return {}
     
     def reset(self) -> bool:
@@ -236,78 +234,11 @@ class VectorStore:
                 metadata={"description": "Personal knowledge base for RAG chatbot"}
             )
             
-            print("🗑️  Database reset successfully")
+            logger.info("Database reset successfully")
             return True
             
         except Exception as e:
-            print(f"❌ Error resetting database: {str(e)}")
+            logger.error(f"Error resetting database: {str(e)}")
             return False
 
-
-# Test function
-def test_vector_store():
-    """Test ChromaDB operations"""
-    print("\n" + "="*60)
-    print("🧪 TESTING VECTOR STORE (ChromaDB)")
-    print("="*60)
-    
-    # Initialize
-    from app.config import CHROMA_DB_PATH, COLLECTION_NAME
-    store = VectorStore(db_path=CHROMA_DB_PATH, collection_name=COLLECTION_NAME)
-    store.reset()
-    # Create sample chunks
-    sample_chunks = [
-        {
-            'text': 'I am a software engineer with 5 years of experience.',
-            'chunk_index': 0,
-            'source_file': 'about_me.txt',
-            'chunk_size': 56,
-            'created_at': datetime.now().isoformat()
-        },
-        {
-            'text': 'I love playing guitar and photography.',
-            'chunk_index': 1,
-            'source_file': 'about_me.txt',
-            'chunk_size': 40,
-            'created_at': datetime.now().isoformat()
-        }
-    ]
-    
-    # Create fake embeddings (in real use, these come from Google API)
-    # Each embedding is a vector of 768 dimensions (for Google's model)
-    import random
-    fake_embeddings = [
-        [random.random() for _ in range(768)] for _ in range(len(sample_chunks))
-    ]
-    
-    print("\n📤 Testing: Add documents...")
-    success = store.add_documents(sample_chunks, fake_embeddings)
-    print(f"Result: {'✅ Success' if success else '❌ Failed'}")
-    
-    print("\n🔍 Testing: Search...")
-    fake_query_embedding = [random.random() for _ in range(768)]
-    results = store.search(fake_query_embedding, top_k=2)
-    print(f"Found {results['count']} results")
-    
-    if results['documents']:
-        print("\nTop result:")
-        print(f"  Text: {results['documents'][0][:50]}...")
-        print(f"  Source: {results['metadatas'][0]['source_file']}")
-    
-    print("\n📊 Testing: Get stats...")
-    stats = store.get_stats()
-    print(f"Total chunks: {stats.get('total_chunks', 0)}")
-    print(f"Total sources: {stats.get('total_sources', 0)}")
-    print(f"Sources: {stats.get('sources', [])}")
-    
-    print("\n📋 Testing: List sources...")
-    sources = store.list_sources()
-    print(f"Sources: {sources}")
-    
-    print("\n" + "="*60)
-    print("✅ All tests completed!")
-    print("="*60 + "\n")
-
-
-if __name__ == "__main__":
-    test_vector_store()
+
