@@ -1,10 +1,10 @@
-# 💬 Personal RAG Chatbot
+# Personal RAG Chatbot
 
 A Retrieval-Augmented Generation (RAG) chatbot designed to act as a personal knowledge assistant. This application allows you to upload documents (PDF and TXT), processes and indexes them into a vector store, and enables conversations backed by your specific documents with streaming responses.
 
 ---
 
-## 🚀 Tech Stack
+##  Tech Stack
 
 - **Backend:** FastAPI (Python)
 - **Frontend:** Streamlit (with a custom dark-mode, WhatsApp-inspired UI)
@@ -14,7 +14,7 @@ A Retrieval-Augmented Generation (RAG) chatbot designed to act as a personal kno
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 ├── backend/
@@ -37,7 +37,7 @@ A Retrieval-Augmented Generation (RAG) chatbot designed to act as a personal kno
 
 ---
 
-## 🛠️ Installation & Setup
+## Installation & Setup
 
 ### 1. Clone the Repository
 ```bash
@@ -77,7 +77,7 @@ PORT=8000
 
 ---
 
-## 🏃 Running the Application
+##  Running the Application
 
 ### Running the Backend (FastAPI)
 1. Navigate to the backend folder:
@@ -125,7 +125,7 @@ PORT=8000
 
 ---
 
-## 🔑 Key API Endpoints
+##  Key API Endpoints
 
 - **`POST /upload`**: Upload and index a PDF/TXT document. Text is automatically chunked, embedded, and saved to ChromaDB.
 - **`POST /query/stream`**: Query the chatbot. Responses are streamed via Server-Sent Events (SSE) with RAG context injected.
