@@ -1,244 +1,230 @@
-import chromadb
-from chromadb.config import Settings
-from typing import List, Dict, Optional
 import uuid
 from datetime import datetime
+from typing import List, Dict, Optional, Any
 import logging
+
+# NumPy 2.x compatibility patch for ChromaDB
+import numpy as np
+for _alias, _target in [
+    ('float_', np.float64),
+    ('uint', np.uint64),
+    ('int_', np.int64),
+    ('complex_', np.complex128),
+]:
+    if not hasattr(np, _alias):
+        setattr(np, _alias, _target)
+
+from langchain_chroma import Chroma
 
 logger = logging.getLogger(__name__)
 
+
 class VectorStore:
     """
-    Manages ChromaDB operations for storing and retrieving document embeddings
+    Manages ChromaDB vector operations for storing, searching, and deleting 
+    AST-parsed code chunks and developer symbols.
     """
-    
-    def __init__(self, db_path: str, collection_name: str = "personal_knowledge"):
+
+    def __init__(
+        self, 
+        db_path: str, 
+        collection_name: str = "sid_codebase",
+        embedding_generator = None
+    ):
         """
-        Initialize ChromaDB client and collection
-        
-        Args:
-            db_path: Path to store ChromaDB data
-            collection_name: Name of the collection
+        Initialize LangChain Chroma client for codebase symbols.
         """
         self.db_path = db_path
         self.collection_name = collection_name
+        self.embedding_function = embedding_generator.embeddings if embedding_generator else None
         
-        # Initialize ChromaDB client with persistence
-        self.client = chromadb.PersistentClient(
-            path=db_path,
-            settings=Settings(
-                anonymized_telemetry=False,
-                allow_reset=True
-            )
+        self.db = Chroma(
+            persist_directory=db_path,
+            collection_name=collection_name,
+            embedding_function=self.embedding_function
         )
-        
-        # Get or create collection
-        self.collection = self.client.get_or_create_collection(
-            name=collection_name,
-            metadata={"description": "Personal knowledge base for RAG chatbot"}
-        )
-        
-        logger.info(f"ChromaDB initialized at: {db_path}, Collection: {collection_name}, Current documents: {self.collection.count()}")
-    
+        logger.info(f"Sid Chroma VectorStore initialized at: {db_path}, Collection: {collection_name}")
+
     def add_documents(
         self, 
-        chunks: List[Dict],
-        embeddings: List[List[float]]
+        chunks: List[Dict[str, Any]],
+        embeddings: Optional[List[List[float]]] = None
     ) -> bool:
         """
-        Add document chunks with their embeddings to ChromaDB
-        
-        Args:
-            chunks: List of chunk dictionaries with metadata
-            embeddings: List of embedding vectors
-            
-        Returns:
-            True if successful, False otherwise
+        Add AST code chunks with rich code metadata to ChromaDB.
         """
-        if not chunks or not embeddings:
-            logger.warning("No chunks or embeddings provided")
+        if not chunks:
+            logger.warning("No code chunks provided")
             return False
-        
-        if len(chunks) != len(embeddings):
-            logger.error(f"Mismatch: {len(chunks)} chunks but {len(embeddings)} embeddings")
-            return False
-        
-        try:
-            # Prepare data for ChromaDB
-            ids = []
-            documents = []
-            metadatas = []
             
+        if embeddings and len(chunks) != len(embeddings):
+            logger.error(f"Mismatch: {len(chunks)} chunks vs {len(embeddings)} embeddings")
+            return False
+
+        try:
+            texts = []
+            metadatas = []
+            ids = []
+
             for chunk in chunks:
-                # Generate unique ID for each chunk
-                chunk_id = str(uuid.uuid4())
-                ids.append(chunk_id)
-                
-                # Add the text
-                documents.append(chunk['text'])
-                
-                # Add metadata (ChromaDB will store this with each embedding)
+                texts.append(chunk["text"])
+                ids.append(str(uuid.uuid4()))
+
+                file_path = chunk.get("file_path", chunk.get("source_file", "unknown"))
                 metadata = {
-                    'source_file': chunk.get('source_file', 'unknown'),
-                    'chunk_index': chunk.get('chunk_index', 0),
-                    'chunk_size': chunk.get('chunk_size', 0),
-                    'created_at': chunk.get('created_at', datetime.now().isoformat())
+                    "source_file": file_path,
+                    "file_path": file_path,
+                    "language": chunk.get("language", "unknown"),
+                    "code_type": chunk.get("code_type", "code_block"),
+                    "name": chunk.get("name", "unknown"),
+                    "start_line": int(chunk.get("start_line", 1)),
+                    "end_line": int(chunk.get("end_line", 1)),
+                    "docstring": str(chunk.get("docstring", ""))[:250],
+                    "content_hash": chunk.get("content_hash", ""),
+                    "chunk_size": int(chunk.get("chunk_size", len(chunk["text"]))),
+                    "created_at": chunk.get("created_at", datetime.now().isoformat())
                 }
                 metadatas.append(metadata)
-            
-            # Add to ChromaDB
-            self.collection.add(
-                ids=ids,
-                embeddings=embeddings,
-                documents=documents,
-                metadatas=metadatas
-            )
-            
-            logger.info(f"Added {len(chunks)} chunks to ChromaDB")
+
+            if embeddings:
+                self.db.add_texts(
+                    texts=texts,
+                    metadatas=metadatas,
+                    ids=ids,
+                    embeddings=embeddings
+                )
+            else:
+                self.db.add_texts(
+                    texts=texts,
+                    metadatas=metadatas,
+                    ids=ids
+                )
+
+            logger.info(f"Indexed {len(chunks)} code chunks in ChromaDB")
             return True
-            
+
         except Exception as e:
-            logger.error(f"Error adding documents: {str(e)}")
+            logger.error(f"Error adding code chunks to vector store: {e}")
             return False
-    
+
     def search(
         self, 
         query_embedding: List[float], 
-        top_k: int = 5
-    ) -> Dict:
+        top_k: int = 5,
+        filter_dict: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
         """
-        Search for similar documents using query embedding
-        
-        Args:
-            query_embedding: Embedding vector of the query
-            top_k: Number of results to return
-            
-        Returns:
-            Dictionary with search results
+        Search for similar code chunks using precomputed query embedding.
         """
         try:
-            results = self.collection.query(
-                query_embeddings=[query_embedding],
-                n_results=top_k,
-                include=['documents', 'metadatas', 'distances']
+            results = self.db.similarity_search_with_score_by_vector(
+                embedding=query_embedding,
+                k=top_k,
+                filter=filter_dict
             )
-            
-            # Format results
-            formatted_results = {
-                'documents': results['documents'][0] if results['documents'] else [],
-                'metadatas': results['metadatas'][0] if results['metadatas'] else [],
-                'distances': results['distances'][0] if results['distances'] else [],
-                'count': len(results['documents'][0]) if results['documents'] else 0
+
+            documents = []
+            metadatas = []
+            distances = []
+
+            for doc, score in results:
+                documents.append(doc.page_content)
+                metadatas.append(doc.metadata)
+                distances.append(score)
+
+            return {
+                "documents": documents,
+                "metadatas": metadatas,
+                "distances": distances,
+                "count": len(documents)
             }
-            
-            logger.info(f"Found {formatted_results['count']} relevant chunks")
-            return formatted_results
-            
+
         except Exception as e:
-            logger.error(f"Error searching: {str(e)}")
-            return {'documents': [], 'metadatas': [], 'distances': [], 'count': 0}
-    
+            logger.error(f"Error searching code vector store: {e}")
+            return {"documents": [], "metadatas": [], "distances": [], "count": 0}
+
     def delete_by_source(self, source_file: str) -> bool:
         """
-        Delete all chunks from a specific source file
-        
-        Args:
-            source_file: Name of the source file
-            
-        Returns:
-            True if successful, False otherwise
+        Delete all indexed code chunks for a specific file.
         """
         try:
-            # Get all documents with this source
-            results = self.collection.get(
-                where={"source_file": source_file},
-                include=['metadatas']
-            )
-            
-            if not results['ids']:
-                logger.warning(f"No documents found from {source_file}")
+            results = self.db.get(where={"source_file": source_file})
+            if not results or not results.get("ids"):
                 return False
-            
-            # Delete them
-            self.collection.delete(ids=results['ids'])
-            
-            logger.info(f"Deleted {len(results['ids'])} chunks from {source_file}")
+
+            self.db.delete(ids=results["ids"])
+            logger.info(f"Deleted {len(results['ids'])} chunks for {source_file}")
             return True
-            
         except Exception as e:
-            logger.error(f"Error deleting documents: {str(e)}")
-            return False
-    
-    def list_sources(self) -> List[str]:
-        """
-        Get list of all unique source files in the database
-        
-        Returns:
-            List of source filenames
-        """
-        try:
-            # Get all documents
-            results = self.collection.get(include=['metadatas'])
-            
-            if not results['metadatas']:
-                return []
-            
-            # Extract unique source files
-            sources = set()
-            for metadata in results['metadatas']:
-                if 'source_file' in metadata:
-                    sources.add(metadata['source_file'])
-            
-            return sorted(list(sources))
-            
-        except Exception as e:
-            logger.error(f"Error listing sources: {str(e)}")
-            return []
-    
-    def get_stats(self) -> Dict:
-        """
-        Get statistics about the database
-        
-        Returns:
-            Dictionary with statistics
-        """
-        try:
-            total_docs = self.collection.count()
-            sources = self.list_sources()
-            
-            return {
-                'total_chunks': total_docs,
-                'total_sources': len(sources),
-                'sources': sources,
-                'collection_name': self.collection_name
-            }
-            
-        except Exception as e:
-            logger.error(f"Error getting stats: {str(e)}")
-            return {}
-    
-    def reset(self) -> bool:
-        """
-        Delete all documents from the collection (use with caution!)
-        
-        Returns:
-            True if successful
-        """
-        try:
-            # Delete the collection
-            self.client.delete_collection(name=self.collection_name)
-            
-            # Recreate it
-            self.collection = self.client.get_or_create_collection(
-                name=self.collection_name,
-                metadata={"description": "Personal knowledge base for RAG chatbot"}
-            )
-            
-            logger.info("Database reset successfully")
-            return True
-            
-        except Exception as e:
-            logger.error(f"Error resetting database: {str(e)}")
+            logger.error(f"Error deleting chunks for {source_file}: {e}")
             return False
 
-
+    def list_sources(self) -> List[str]:
+        """
+        Get sorted list of all unique file paths in the codebase index.
+        """
+        try:
+            results = self.db.get()
+            if not results or not results.get("metadatas"):
+                return []
+
+            sources = set()
+            for meta in results["metadatas"]:
+                if meta and "source_file" in meta:
+                    sources.add(meta["source_file"])
+
+            return sorted(list(sources))
+        except Exception as e:
+            logger.error(f"Error listing sources: {e}")
+            return []
+
+    def get_stats(self) -> Dict[str, Any]:
+        """
+        Returns codebase statistics (chunks, files, languages).
+        """
+        try:
+            total_chunks = self.db._collection.count()
+            results = self.db.get()
+            
+            sources = set()
+            languages = set()
+            symbols = set()
+
+            if results and results.get("metadatas"):
+                for meta in results["metadatas"]:
+                    if meta:
+                        if "source_file" in meta:
+                            sources.add(meta["source_file"])
+                        if "language" in meta:
+                            languages.add(meta["language"])
+                        if "name" in meta:
+                            symbols.add(meta["name"])
+
+            return {
+                "total_chunks": total_chunks,
+                "total_files": len(sources),
+                "files": sorted(list(sources)),
+                "languages": sorted(list(languages)),
+                "total_symbols": len(symbols),
+                "collection_name": self.collection_name
+            }
+        except Exception as e:
+            logger.error(f"Error getting codebase stats: {e}")
+            return {}
+
+    def reset(self) -> bool:
+        """
+        Completely resets and clears the codebase vector store.
+        """
+        try:
+            self.db.delete_collection()
+            self.db = Chroma(
+                persist_directory=self.db_path,
+                collection_name=self.collection_name,
+                embedding_function=self.embedding_function
+            )
+            logger.info("ChromaDB codebase collection reset successfully")
+            return True
+        except Exception as e:
+            logger.error(f"Error resetting database: {e}")
+            return False

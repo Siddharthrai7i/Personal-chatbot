@@ -1,0 +1,82 @@
+{
+  "PROJECT_DOCUMENTATION.md": {
+    "hash": "963f281e2f36c8c9910148a34339f909c3b85a9441c014fe40b33a57241a9b6f",
+    "chunks": 8,
+    "last_synced": "2026-10-17T14:08:44.764891"
+  },
+  "README.md": {
+    "hash": "ce863386512a21899fe32e57aac113941ffd6b0280e3082964af33ed1f53e2cd",
+    "chunks": 7,
+    "last_synced": "2026-10-17T14:08:48.282958"
+  },
+  "sid.py": {
+    "hash": "c423918d0191670b11ab1bc743f0ec6c0e82a524d78a691825120b5a72890da1",
+    "chunks": 10,
+    "last_synced": "2026-10-17T14:08:52.339381"
+  },
+  "backend/app/config.py": {
+    "hash": "6f2adf3864b459262c22d95e6b851315848afac80c5deea5075e977c85a27472",
+    "chunks": 2,
+    "last_synced": "2026-10-17T14:08:55.343041"
+  },
+  "backend/app/main.py": {
+    "hash": "f3372a1637f9307eda9cb90e184f0e7efd5c58a9dbc649725d4050c4bceb589f",
+    "chunks": 3,
+    "last_synced": "2026-10-17T14:08:56.996184"
+  },
+  "backend/app/api/codebase.py": {
+    "hash": "bf6b5ecc22028e8e1a683db572b42a2e71344280970f4a39453cdf1938529d1c",
+    "chunks": 6,
+    "last_synced": "2026-10-17T14:08:58.887576"
+  },
+  "backend/app/api/health.py": {
+    "hash": "6e7ad611e63ff84dc2c4025782248d2af1628ab3a684c8e9516b69714579906c",
+    "chunks": 2,
+    "last_synced": "2026-10-17T14:09:00.458278"
+  },
+  "backend/app/api/query.py": {
+    "hash": "48146f3e68b8e61b582ad06fdba3df6e774f536e7ed3464d2b50fea204d71831",
+    "chunks": 3,
+    "last_synced": "2026-10-17T14:09:02.422339"
+  },
+  "backend/app/core/codebase_sync.py": {
+    "hash": "bb3b67e8ad2daaad7c21914b7b5dcf009f5850c65673a9e432f1e7c5a5ec3f61",
+    "chunks": 11,
+    "last_synced": "2026-10-17T14:09:05.312247"
+  },
+  "backend/app/core/code_parser.py": {
+    "hash": "634484a42f7d200c92ae2d5f082c004b421f8d74ee7b9d43af14044e6265f70c",
+    "chunks": 3,
+    "last_synced": "2026-10-17T14:09:47.597143"
+  },
+  "backend/app/core/embeddings.py": {
+    "hash": "fa4731a11681dcda27d7fade0ae4e209b0f74c34426484e7092edd9bafba4089",
+    "chunks": 6,
+    "last_synced": "2026-10-17T14:09:54.586510"
+  },
+  "backend/app/core/llm_handler.py": {
+    "hash": "88086da8287d4ff90e1d71b66758f7822c9c1feb9f49407040d2f447a6874718",
+    "chunks": 6,
+    "last_synced": "2026-10-17T14:09:56.694970"
+  },
+  "backend/app/core/retriever.py": {
+    "hash": "6c313e5eef08d8744fb6038efde96d9f7c345cf65dbf0bbbdd5ac0a390390dcd",
+    "chunks": 9,
+    "last_synced": "2026-10-17T14:10:00.202210"
+  },
+  "backend/app/core/vector_store.py": {
+    "hash": "49bd97c1e3a5e9b5afa63f1d740f7cc3133dd2596cf04113fd68c5f965ab1326",
+    "chunks": 9,
+    "last_synced": "2026-10-17T14:10:03.968527"
+  },
+  "backend/app/models/request.py": {
+    "hash": "5ef753957feec2fb7c8a642cf7911bacbb6e5fffae398e2a54e38dd4e8b89008",
+    "chunks": 2,
+    "last_synced": "2026-10-17T14:10:05.817941"
+  },
+  "backend/app/models/response.py": {
+    "hash": "98fa3bf01db127c0839693c033598e27571ff79fb388720d0a61a5c5843ac1d5",
+    "chunks": 6,
+    "last_synced": "2026-10-17T14:10:08.417616"
+  }
+}

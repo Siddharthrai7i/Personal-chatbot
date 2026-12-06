@@ -1,14 +1,14 @@
-import google.generativeai as genai
 from typing import List, Optional
-import time
 import logging
+import time
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 logger = logging.getLogger(__name__)
 
 
 class EmbeddingGenerator:
     """
-    Generates embeddings using Google's Gemini API
+    Generates embeddings using Google's Gemini API via LangChain
     """
     
     def __init__(self, api_key: str, model_name: str = "models/gemini-embedding-001"):
@@ -22,10 +22,13 @@ class EmbeddingGenerator:
         self.api_key = api_key
         self.model_name = model_name
         
-        # Configure Google API
-        genai.configure(api_key=api_key)
+        # Initialize LangChain GoogleGenerativeAIEmbeddings
+        self.embeddings = GoogleGenerativeAIEmbeddings(
+            model=model_name,
+            google_api_key=api_key
+        )
         
-        logger.info(f"Embedding generator initialized. Model: {model_name}")
+        logger.info(f"LangChain Embedding generator initialized. Model: {model_name}")
     
     def generate_embedding(self, text: str, retry_count: int = 3) -> Optional[List[float]]:
         """
@@ -33,7 +36,7 @@ class EmbeddingGenerator:
         
         Args:
             text: Text to embed
-            retry_count: Number of retries on failure
+            retry_count: Number of retries on failure (handled by LangChain client mostly, but kept for signature matching)
             
         Returns:
             Embedding vector or None if failed
@@ -44,26 +47,11 @@ class EmbeddingGenerator:
         
         for attempt in range(retry_count):
             try:
-                # Generate embedding
-                result = genai.embed_content(
-                    model=self.model_name,
-                    content=text,
-                    task_type="retrieval_document"
-                )
-                
-                embedding = result['embedding']
-                
-                # Verify embedding dimensions
-                if len(embedding) != 3072:
-                    logger.warning(f"Unexpected embedding dimension: {len(embedding)}")
-                
-                return embedding
-                
+                # Use LangChain embed_query for a single text
+                return self.embeddings.embed_query(text)
             except Exception as e:
                 logger.error(f"Attempt {attempt + 1}/{retry_count} failed: {str(e)}")
-                
                 if attempt < retry_count - 1:
-                    # Wait before retrying (exponential backoff)
                     wait_time = 2 ** attempt
                     logger.info(f"Waiting {wait_time}s before retry...")
                     time.sleep(wait_time)
@@ -88,26 +76,31 @@ class EmbeddingGenerator:
         Returns:
             List of embedding vectors (None for failed ones)
         """
-        embeddings = []
-        total = len(texts)
+        logger.info(f"Generating embeddings for {len(texts)} texts...")
         
-        logger.info(f"Generating embeddings for {total} texts...")
-        
-        for idx, text in enumerate(texts, 1):
-            if show_progress and idx % 5 == 0:
-                logger.info(f"Progress: {idx}/{total}")
+        try:
+            # Attempt efficient batch embedding using LangChain
+            return self.embeddings.embed_documents(texts)
+        except Exception as e:
+            logger.warning(f"Batch embedding failed: {str(e)}. Falling back to individual embedding generation...")
             
-            embedding = self.generate_embedding(text)
-            embeddings.append(embedding)
+            # Fallback to individual embedding to isolate failures
+            embeddings = []
+            total = len(texts)
+            for idx, text in enumerate(texts, 1):
+                if show_progress and idx % 5 == 0:
+                    logger.info(f"Progress: {idx}/{total}")
+                
+                embedding = self.generate_embedding(text)
+                embeddings.append(embedding)
+                
+                # Small delay to avoid rate limiting on fallback
+                if idx < total:
+                    time.sleep(0.1)
             
-            # Small delay to avoid rate limiting
-            if idx < total:
-                time.sleep(0.1)
-        
-        successful = sum(1 for e in embeddings if e is not None)
-        logger.info(f"Generated {successful}/{total} embeddings successfully")
-        
-        return embeddings
+            successful = sum(1 for e in embeddings if e is not None)
+            logger.info(f"Generated {successful}/{total} embeddings successfully on fallback")
+            return embeddings
     
     def generate_query_embedding(self, query: str) -> Optional[List[float]]:
         """
@@ -124,14 +117,8 @@ class EmbeddingGenerator:
             return None
         
         try:
-            result = genai.embed_content(
-                model=self.model_name,
-                content=query,
-                task_type="retrieval_query"  # Optimized for queries
-            )
-            
-            return result['embedding']
-            
+            # Use LangChain embed_query for search queries
+            return self.embeddings.embed_query(query)
         except Exception as e:
             logger.error(f"Error generating query embedding: {str(e)}")
             return None

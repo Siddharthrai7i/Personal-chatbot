@@ -3,8 +3,21 @@ import logging
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Load environment variables from .env file
+# Load environment variables
 load_dotenv()
+
+# Disable ChromaDB telemetry
+os.environ["ANONYMIZED_TELEMETRY"] = "False"
+try:
+    import posthog
+    posthog.capture = lambda *args, **kwargs: None
+except Exception:
+    pass
+try:
+    import chromadb.telemetry.product.posthog as chroma_posthog
+    chroma_posthog.Posthog.capture = lambda *args, **kwargs: None
+except Exception:
+    pass
 
 logger = logging.getLogger(__name__)
 
@@ -28,69 +41,48 @@ LLM_MODEL = os.getenv("LLM_MODEL", "llama-3.1-8b-instant")
 # ==============================================
 # DATABASE CONFIGURATION
 # ==============================================
-CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "./data/chroma_db")
-COLLECTION_NAME = os.getenv("COLLECTION_NAME", "personal_knowledge")
+CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "./Data/chroma_db")
+COLLECTION_NAME = os.getenv("COLLECTION_NAME", "sid_codebase")
 
-# Convert to absolute path
 CHROMA_DB_PATH = str(BASE_DIR / CHROMA_DB_PATH)
 
 # ==============================================
-# FILE STORAGE CONFIGURATION
+# STORAGE & LOG CONFIGURATION
 # ==============================================
-UPLOAD_DIR = os.getenv("UPLOAD_DIR", "./data/uploads")
-LOG_DIR = os.getenv("LOG_DIR", "./data/logs")
-
-# Convert to absolute paths
-UPLOAD_DIR = str(BASE_DIR / UPLOAD_DIR)
-LOG_DIR = str(BASE_DIR / LOG_DIR)
+DATA_DIR = str(BASE_DIR / "Data")
+LOG_DIR = str(BASE_DIR / os.getenv("LOG_DIR", "./Data/logs"))
+MANIFEST_PATH = str(BASE_DIR / "Data" / "sid_manifest.json")
 
 # ==============================================
-# CHUNKING CONFIGURATION
+# PARSING & RETRIEVAL CONFIGURATION
 # ==============================================
-CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 1000))
-CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 200))
-
-# ==============================================
-# RETRIEVAL CONFIGURATION
-# ==============================================
+MAX_CHUNK_CHARS = int(os.getenv("MAX_CHUNK_CHARS", 1500))
+MIN_CHUNK_CHARS = int(os.getenv("MIN_CHUNK_CHARS", 50))
 TOP_K_RESULTS = int(os.getenv("TOP_K_RESULTS", 5))
 
 # ==============================================
 # SERVER CONFIGURATION
 # ==============================================
 BACKEND_HOST = os.getenv("BACKEND_HOST", "0.0.0.0")
-BACKEND_PORT = int(os.getenv("BACKEND_PORT", 8000))
+BACKEND_PORT = int(os.getenv("PORT", os.getenv("BACKEND_PORT", 8000)))
 
 # ==============================================
-# ALLOWED FILE TYPES
-# ==============================================
-ALLOWED_EXTENSIONS = {".pdf", ".txt"}
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
-
-# ==============================================
-# CREATE DIRECTORIES IF THEY DON'T EXIST
+# DIRECTORY VERIFICATION
 # ==============================================
 def ensure_directories():
     """Create necessary directories if they don't exist"""
-    directories = [UPLOAD_DIR, LOG_DIR, CHROMA_DB_PATH]
-    for directory in directories:
-        Path(directory).mkdir(parents=True, exist_ok=True)
-    logger.info("All required directories created/verified")
+    for d in [DATA_DIR, LOG_DIR, CHROMA_DB_PATH]:
+        Path(d).mkdir(parents=True, exist_ok=True)
+    logger.info("Sid directories verified")
 
 
-# ==============================================
-# LOG CONFIGURATION (FOR DEBUGGING)
-# ==============================================
 def log_config():
-    """Log current configuration"""
-    logger.info("Configuration loaded:")
-    logger.info(f"Google API Key: {'Set' if GOOGLE_API_KEY else 'Missing'}")
-    logger.info(f"Groq API Key: {'Set' if GROQ_API_KEY else 'Missing'}")
+    """Log current Sid configuration"""
+    logger.info("Sid Engine Configuration:")
+    logger.info(f"Google API Key: {'Configured' if GOOGLE_API_KEY else 'Missing'}")
+    logger.info(f"Groq API Key: {'Configured' if GROQ_API_KEY else 'Missing'}")
     logger.info(f"LLM Model: {LLM_MODEL}")
     logger.info(f"Embedding Model: {EMBEDDING_MODEL}")
     logger.info(f"ChromaDB Path: {CHROMA_DB_PATH}")
-    logger.info(f"Upload Directory: {UPLOAD_DIR}")
-    logger.info(f"Log Directory: {LOG_DIR}")
-    logger.info(f"Chunk Size: {CHUNK_SIZE}")
-    logger.info(f"Chunk Overlap: {CHUNK_OVERLAP}")
+    logger.info(f"Collection Name: {COLLECTION_NAME}")
     logger.info(f"Top K Results: {TOP_K_RESULTS}")
